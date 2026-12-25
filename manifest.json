@@ -2,8 +2,22 @@
   "name": "お正月大冒険すごろく",
   "short_name": "お正月すごろく",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#fff8eb",
-  "theme_color": "#d93829"
+  "theme_color": "#d93829",
+  "icons": [
+    {
+      "src": "assets/img/char_hayato.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/img/char_hayato.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }
+
