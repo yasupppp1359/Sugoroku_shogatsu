@@ -1,0 +1,9 @@
+{
+  "name": "お正月大冒険すごろく",
+  "short_name": "お正月すごろく",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#fff8eb",
+  "theme_color": "#d93829"
+}
