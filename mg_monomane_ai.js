@@ -173,7 +173,7 @@ window.MiniGames.monomane_ai = function(container, context, onComplete) {
     timerEl.textContent = 'AI審査中…';
     topicBig.textContent = '🤖 AIハヤトが全チームのモノマネを採点中…';
     aiMsg.textContent = '名演技を聴き比べ中…少々お待ちください！';
-    AssetManager.playSE('fanfare');
+    AssetManager.playSE('step');
 
     try {
       const res = await AIHelper.judgeMonomaneBattle(recordings);

@@ -194,7 +194,7 @@ window.MiniGames.draw_battle_team = function(container, context, onComplete) {
     layoutCards(null);
     statusEl.textContent = '🤖 AIハヤト審査中…';
     document.getElementById('dbt-hayato-slot').classList.remove('hidden');
-    AssetManager.playSE('fanfare');
+    AssetManager.playSE('step');
 
     if (typeof AIHelper !== 'undefined' && AIHelper.hasApiKey()) {
       bottomMsg.textContent = `AIハヤトがお題「${topicWord}」に対して一番上手いチームを審査中です…`;

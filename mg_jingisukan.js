@@ -254,9 +254,10 @@ window.MiniGames.jingisukan = function(container, context, onComplete) {
       const pickedId = btn.dataset.id;
       const expected = currentOrder[inputStep];
 
-      if (pickedId === expected.id) {
-        AssetManager.playSE('plus');
+            if (pickedId === expected.id) {
+        AssetManager.playSE('step');
         inputStep++;
+
         renderSlots(false);
 
         if (inputStep >= currentOrder.length) {

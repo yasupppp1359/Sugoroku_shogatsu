@@ -173,7 +173,7 @@ window.MiniGames.dog = function(container, context, onComplete) {
           stageEl.style.borderColor = '#10b981';
           signalText.textContent = `${built} ${pat.end}`;
           signalText.style.color = '#059669';
-          AssetManager.playSE('plus');
+          AssetManager.playSE('step');
           stepTimer = setTimeout(startChant, 1700 + Math.random() * 800);
         }
       }

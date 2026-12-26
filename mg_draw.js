@@ -155,7 +155,7 @@ window.MiniGames.draw = function(container, context, onComplete) {
 
   async function finishDrawing() {
     statusEl.textContent = '🤖 AIハヤトが鑑定中…';
-    AssetManager.playSE('fanfare');
+    AssetManager.playSE('step');
 
     const judgeBar = document.getElementById('draw-judge-bar');
     const resBox = document.getElementById('draw-ai-result-box');

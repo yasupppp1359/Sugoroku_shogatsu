@@ -155,7 +155,7 @@ window.MiniGames.hint_ai = function(container, context, onComplete) {
   async function judgeHintsWithAI() {
     timerEl.textContent = 'AI推理中…';
     aiMsg.textContent = '🤖 AIハヤトが3つのヒントを聴いてお題を推理中…';
-    AssetManager.playSE('fanfare');
+    AssetManager.playSE('step');
 
         try {
       const parts = [{

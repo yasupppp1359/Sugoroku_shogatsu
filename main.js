@@ -190,8 +190,9 @@ const SugorokuApp = (() => {
       }
       st.style.color = '#2563eb'; st.textContent = '🔄 Gemini AIに接続テスト中…';
       try {
-        await AIHelper.testConnection();
-        AssetManager.playSE('plus'); st.style.color = '#059669';
+                await AIHelper.testConnection();
+        AssetManager.playSE('button'); st.style.color = '#059669';
+
         st.textContent = '✅ 接続成功！AIハヤトがスタンバイ完了！';
       } catch (e) {
         AssetManager.playSE('minus'); st.style.color = '#dc2626';
@@ -351,8 +352,9 @@ const SugorokuApp = (() => {
         if (valEl) valEl.textContent = 1 + Math.floor(Math.random() * 100);
         if (++ticks >= 8) {
           stopOrderTimer();
-          state.players[targetIdx].orderRoll = uniqueRolls[targetIdx];
-          AssetManager.playSE('plus'); curRollIdx++; rollingNow = false;
+                    state.players[targetIdx].orderRoll = uniqueRolls[targetIdx];
+          AssetManager.playSE('step'); curRollIdx++; rollingNow = false;
+
           if (curRollIdx >= state.players.length) finalizeOrderSort();
           else { renderOrderGrid(false); updateRollLabel(); }
         }
@@ -1322,7 +1324,7 @@ const SugorokuApp = (() => {
       { sec: 8,   char: 'bluewalker', emoji: '💻', name: 'ブルーウォーカー', text: `「最終資産 ${t1.finalMoney.toLocaleString()}円！まさに圧巻の結果ですね！」` },
       { sec: 16,  char: 'nogi',       emoji: '🕵️', name: '乃木',            text: `「おお、${t1.name} か！リーダーは ${t1.members[0].name} だったはず…見事な統率力だな！」` },
       { sec: 24,  char: 'kurosu',     emoji: '🕶️', name: '黒須',            text: `「乃木さん！${pick1} たちのチームワークも別班顔負けの連携でしたよ！」` },
-      { sec: 33,  char: 'drum',       emoji: '📱', name: 'ドラム',          text: `「ピロリロリン♪『みんな凄かったピョン！赤飯食べてお祝いしたいピョン！』」` },
+      { sec: 33,  char: 'drum',       emoji: '📱', name: 'ドラム',          text: `「ピロリロリン♪『みんな凄かったよね！赤飯食べてお祝いしたいよね、野崎さん！』」` },
       { sec: 42,  char: 'nozaki',     emoji: '🚓', name: '野崎',            text: `「ふむふむ…2位の ${t2.name} も惜しかったな！${pick2} は良く頑張ってたなぁ！」` },
       { sec: 51,  char: 'bluewalker', emoji: '💻', name: 'ブルーウォーカー', text: `「3位の ${t3.name} のデータも熱かったですよ！${pick3} の追い上げ、お見事でした！」` },
       { sec: 60,  char: 'nogi',       emoji: '🕵️', name: '乃木',            text: `「ちょっと待て…メンバー表を見てくれ。小学生？中学生？高校生？大学生までいるのか…なるほどなぁ～」` },
@@ -1330,7 +1332,7 @@ const SugorokuApp = (() => {
       { sec: 78,  char: 'yoasobi',    emoji: '🎤', name: 'YOASOBI',         text: `「まるで『アイドル』並みの輝きと『勇者』みたいな大冒険だったよ！感動した！」` },
       { sec: 87,  char: 'anya',       emoji: '🥜', name: 'アーニャ',        text: `「エンジェルとデビルもドキドキわくわくだった！…アーニャ、ピーナッツもほしい！」` },
       { sec: 96,  char: 'nozaki',     emoji: '🚓', name: '野崎',            text: `「おっ、最年少の ${youngest.name} も、最年長の ${oldest.name} も最後までよく走りきったぞ！」` },
-      { sec: 105, char: 'drum',       emoji: '📱', name: 'ドラム',          text: `「ピロリロリン♪『ピノちゃんのおやつも、ひつじんのジンギスカンも美味しそうだったピョン！』」` },
+      { sec: 105, char: 'drum',       emoji: '📱', name: 'ドラム',          text: `「ピロリロリン♪『ピノちゃんのおやつも、ひつじんのジンギスカンも美味しそうだったんだよね！』」` },
       { sec: 114, char: 'bluewalker', emoji: '💻', name: 'ブルーウォーカー', text: `「勝浦のホテルから大和田・大久保までの全データと、一邦株・ミホコインの精算も完了しました！」` },
       { sec: 123, char: 'kurosu',     emoji: '🕶️', name: '黒須',            text: `「しかし乃木さん、みんな一斉にお年玉を期待した目をしていますよ…！」` },
       { sec: 132, char: 'nogi',       emoji: '🕵️', name: '乃木',            text: `「よし！全チームの順位とそれぞれの頑張りを加味して、最終的なお年玉額を算出してくれ！」` },

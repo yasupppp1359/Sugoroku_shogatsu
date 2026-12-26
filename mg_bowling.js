@@ -1,6 +1,6 @@
 /**
- * mg_bowling.js (チーム跨ぎ・交代ボタン待機対応・大改造完全版)
- * ミニゲーム：協力バンクショット・15ピンボウリング（Matter.js使用・3フレーム制）
+ * mg_bowling.js (1球目から自由投球＆バンパー威力2倍健在・SE整理完全版)
+ * ミニゲーム：協力15ピンボウリング（Matter.js使用・3フレーム制）
  */
 window.MiniGames = window.MiniGames || {};
 
@@ -40,23 +40,20 @@ window.MiniGames.bowling = function(container, context, onComplete) {
 
   container.innerHTML = `
     <div style="position:relative;background:#0f172a;border:3px solid #38bdf8;border-radius:16px;padding:8px 10px;width:100%;max-width:980px;height:100%;display:flex;gap:12px;touch-action:none;overflow:hidden;">
-      <!-- 左側：主役のボウリングレーン -->
       <div style="position:relative;height:100%;aspect-ratio:480/540;max-width:54%;background:#1e293b;border-radius:12px;overflow:hidden;border:3px solid #94a3b8;flex-shrink:0;touch-action:none;">
         <canvas id="bw-canvas" width="${LW}" height="${LH}" style="width:100%;height:100%;display:block;touch-action:none;"></canvas>
         <div id="bw-bank-banner" class="hidden" style="position:absolute;top:45%;left:50%;transform:translate(-50%,-50%);max-width:92%;padding:6px 14px;border-radius:14px;font-size:clamp(13px,2.1vw,21px);font-weight:900;color:#fff;pointer-events:none;text-shadow:0 2px 6px rgba(0,0,0,0.75);white-space:nowrap;"></div>
       </div>
 
-      <!-- 右側：スコア表＆手番＆交代スタートボタン -->
       <div style="flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:5px;color:#fff;overflow-y:auto;">
         <div>
           <h2 style="font-size:clamp(14px,2vw,22px);color:#fde047;margin-bottom:2px;">
-            🎳 ${isBattle ? 'チーム対抗！15ピンボウリング' : 'バンクショット・15ピンボウリング'}
+            🎳 ${isBattle ? 'チーム対抗！15ピンボウリング' : '協力！15ピンボウリング'}
           </h2>
           <div id="bw-ball-badge" style="background:#334155;border:2px solid #38bdf8;border-radius:10px;padding:4px 8px;font-size:clamp(11px,1.4vw,14px);font-weight:900;color:#e0f2fe;">
             今回の球：⚾ ノーマル球
           </div>
         </div>
-
         ${isBattle ? `<div id="bw-battle-board" style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;"></div>` : ''}
 
         <table style="width:100%;border-collapse:collapse;background:#1e293b;border:2px solid #64748b;text-align:center;font-weight:900;">
@@ -99,16 +96,14 @@ window.MiniGames.bowling = function(container, context, onComplete) {
         </div>
       </div>
 
-      <!-- ルール説明・スタート画面 -->
       <div id="bw-intro" style="position:absolute;inset:0;background:rgba(15,23,42,0.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;overflow-y:auto;z-index:20;">
         <h2 style="font-size:clamp(18px,3vw,30px);color:#fde047;margin-bottom:6px;">
-          🎳 ${isBattle ? 'チーム対抗！3フレーム・ボウリングバトル' : '協力バンクショット・15ピンボウリング'}
+          🎳 ${isBattle ? 'チーム対抗！3フレーム・ボウリングバトル' : '協力！15ピンボウリング'}
         </h2>
         <p style="font-size:clamp(12px,1.7vw,17px);line-height:1.45;margin-bottom:14px;">
-          ① <b>15本揃っている時（1球目）</b>は左右の壁に1回当てないとピンをすり抜けます！<br>
-          ② <b>2球目以降（残りピン時）</b>は自由投球！しかも<b>壁に当てると1バウンドごとに威力2倍！</b><br>
-          ③ <b>ボールは3種類ランダム</b>（ノーマル / メガ球 / 壁で対称4球に増える分裂球！）<br>
-          ④ 金色ボーナスピン（1〜2本）を倒すと1本 <b>+5点</b>！<br>
+          ① <b>1球目から直接狙ってOK！</b> しかも<b>左右の壁に当てると1バウンドごとに威力2倍！</b><br>
+          ② <b>ボールは3種類ランダム</b>（ノーマル / メガ球 / 壁で対称4球に増える分裂球！）<br>
+          ③ 金色ボーナスピン（1〜2本）を倒すと1本 <b>+5点</b>！<br>
           ${isBattle
             ? '🔥 1フレームごとにチーム交代で3フレーム勝負！（渡してから「投球開始」でタイマー開始）'
             : '💰 <b>50点で10,000円</b>、以降<b>5点ごとに+10,000円</b>！'}
@@ -117,7 +112,6 @@ window.MiniGames.bowling = function(container, context, onComplete) {
       </div>
     </div>
   `;
-
   const canvas = document.getElementById('bw-canvas');
   const ctx = canvas.getContext('2d');
   const bankBanner = document.getElementById('bw-bank-banner');
@@ -159,25 +153,25 @@ window.MiniGames.bowling = function(container, context, onComplete) {
   let pins = [];
   let activeBalls = [];
   let currentBallType = BALL_TYPES[0];
-  let requireBank = true;
-  let banked = false;
+  let requireBank = false;
+  let banked = true;
   let hasSplit = false;
   let leftGlow = 0;
   let rightGlow = 0;
 
-  let phase = 'intro'; // intro, handoff, aim, rolling, settling, ended
+  let phase = 'intro';
   let aimStartMs = 0;
   let rollStartMs = 0;
   let rafId = null;
 
   let dragging = false;
   let swipeHistory = [];
-
   function spawnPins() {
     pins.forEach(p => World.remove(engine.world, p));
     pins = [];
 
-    const rows = [5, 4, 3, 2, 1];
+        const rows = new Array(5, 4, 3, 2, 1);
+
     const startY = 74;
     const gapY = 36;
     const gapX = 43;
@@ -219,8 +213,8 @@ window.MiniGames.bowling = function(container, context, onComplete) {
   function spawnBallForAim() {
     clearBalls();
     currentBallType = BALL_TYPES[Math.floor(Math.random() * BALL_TYPES.length)];
-    requireBank = (pins.length === 15);
-    banked = !requireBank;
+    requireBank = false;
+    banked = true;
     hasSplit = false;
 
     const mainBall = Bodies.circle(LW / 2, LH - 64, currentBallType.radius, {
@@ -228,7 +222,7 @@ window.MiniGames.bowling = function(container, context, onComplete) {
       friction: 0.005,
       frictionAir: 0.006,
       density: currentBallType.density,
-      collisionFilter: { category: CAT_BALL, mask: banked ? (CAT_WALL | CAT_PIN) : CAT_WALL }
+      collisionFilter: { category: CAT_BALL, mask: CAT_WALL | CAT_PIN }
     });
     mainBall._isMain = true;
     mainBall._ballType = currentBallType;
@@ -238,7 +232,6 @@ window.MiniGames.bowling = function(container, context, onComplete) {
 
     ballBadge.innerHTML = `今回の球：<b>${currentBallType.name}</b><br><small style="color:#cbd5e1;">${currentBallType.desc}</small>`;
   }
-
   Events.on(engine, 'collisionStart', (evt) => {
     if (phase !== 'rolling') return;
     evt.pairs.forEach(pair => {
@@ -250,25 +243,16 @@ window.MiniGames.bowling = function(container, context, onComplete) {
         if (wall === leftBumper) leftGlow = 20;
         if (wall === rightBumper) rightGlow = 20;
 
-        if (requireBank && !banked) {
-          banked = true;
-          activeBalls.forEach(ab => { ab.collisionFilter.mask = CAT_WALL | CAT_PIN; });
-          AssetManager.playSE('plus');
-          showBankMsg('BANK OK! 実体化!', '#10b981');
-        } else if (!requireBank) {
-          b._powerMult = Math.min(8, (b._powerMult || 1) * 2);
-          Body.setDensity(b, b.density * 2);
-          Body.setVelocity(b, { x: b.velocity.x * 1.12, y: b.velocity.y * 1.12 });
-          AssetManager.playSE('plus');
-          showBankMsg(`💥 バンパーブースト！威力 ×${b._powerMult}！`, '#f97316');
-        } else {
-          AssetManager.playSE('hit');
-        }
+        b._powerMult = Math.min(8, (b._powerMult || 1) * 2);
+        Body.setDensity(b, b.density * 2);
+        Body.setVelocity(b, { x: b.velocity.x * 1.12, y: b.velocity.y * 1.12 });
+        AssetManager.playSE('step');
+        showBankMsg(`💥 バンパーブースト！威力 ×${b._powerMult}！`, '#f97316');
 
         if (currentBallType.id === 'split' && !hasSplit) {
           hasSplit = true;
           AssetManager.playSE('happening');
-          if (requireBank) showBankMsg('💠 4球に分裂＆対称出現!!', '#06b6d4');
+          showBankMsg('💠 4球に分裂＆対称出現!!', '#06b6d4');
 
           const vx = b.velocity.x;
           const vy = b.velocity.y;
@@ -319,7 +303,7 @@ window.MiniGames.bowling = function(container, context, onComplete) {
         }
       }
 
-      if ((bodyA.collisionFilter.category === CAT_PIN || bodyB.collisionFilter.category === CAT_PIN) && banked) {
+      if (bodyA.collisionFilter.category === CAT_PIN || bodyB.collisionFilter.category === CAT_PIN) {
         AssetManager.playSE('hit');
       }
     });
@@ -330,7 +314,6 @@ window.MiniGames.bowling = function(container, context, onComplete) {
     bankBanner.style.background = bg;
     bankBanner.classList.remove('hidden');
   }
-
   function startTurn(needHandoffBtn = true) {
     bankBanner.classList.add('hidden');
     spawnBallForAim();
@@ -341,7 +324,6 @@ window.MiniGames.bowling = function(container, context, onComplete) {
     const label = `${isBattle ? `[${ts.team.name}] ` : ''}F${frame}-${ballInFrame}球目：${m.name}`;
 
     if (needHandoffBtn) {
-      // ★渡してからボタンを押して10秒タイマー開始！
       phase = 'handoff';
       document.getElementById('bw-turn-player').textContent = `🔄 次は ${label}`;
       document.getElementById('bw-turn-rule').textContent = 'スマホを渡したら下のボタンを押してね！';
@@ -364,9 +346,7 @@ window.MiniGames.bowling = function(container, context, onComplete) {
     phase = 'aim';
     aimStartMs = Date.now();
     document.getElementById('bw-turn-player').textContent = `${label} の番！`;
-    document.getElementById('bw-turn-rule').textContent = requireBank
-      ? '⚠️ 15本あり：左右の壁に1回当ててから倒そう！'
-      : '✨ 自由投球：直接狙ってもOK！壁当てで威力2倍！';
+    document.getElementById('bw-turn-rule').textContent = '✨ 自由投球：直接狙ってもOK！壁当てで威力2倍！';
     AssetManager.speak(`${isBattle ? ts.team.name + '、' : ''}${frame}フレーム目、${m.name}さんの番です！`);
   }
 
@@ -378,8 +358,8 @@ window.MiniGames.bowling = function(container, context, onComplete) {
     dragging = false;
     AssetManager.playSE('jump');
     const mul = currentBallType.speedMul;
-    const clampedVy = Math.min(-11, Math.max(-26, vy)) * mul;
-    const clampedVx = Math.max(-18, Math.min(18, vx)) * mul;
+    const clampedVy = Math.min(-8.5, Math.max(-19, vy)) * mul;
+    const clampedVx = Math.max(-13, Math.min(13, vx)) * mul;
     Body.setVelocity(mainBall, { x: clampedVx, y: clampedVy });
   }
 
@@ -427,22 +407,18 @@ window.MiniGames.bowling = function(container, context, onComplete) {
       const dt = Math.max(16, last.t - first.t);
       const dx = last.x - first.x;
       const dy = last.y - first.y;
-      if (dy < -18) {
-        const vx = (dx / dt) * 18;
-        const vy = (dy / dt) * 20;
+            if (dy < -18) {
+        let vx = (dx / dt) * 13;
+        const vy = (dy / dt) * 16;
+        if (Math.abs(dx) < 18) vx = 0;
         launchBall(vx, vy);
       }
+
     }
   });
-
   function evaluateThrow() {
     if (phase === 'settling' || phase === 'ended') return;
     phase = 'settling';
-
-    if (requireBank && !banked) {
-      showBankMsg('NO BANK! (1球目は壁当て必須)', '#dc2626');
-      AssetManager.playSE('minus');
-    }
 
     const ts = teamStates[activeTeamIdx];
     let knocked = 0;
@@ -450,7 +426,7 @@ window.MiniGames.bowling = function(container, context, onComplete) {
     pins.forEach(p => {
       const dist = Math.hypot(p.position.x - p._initX, p.position.y - p._initY);
       const out = p.position.y < -10 || p.position.y > LH + 10;
-      if (banked && (dist > 18 || out)) {
+      if (dist > 18 || out) {
         knocked++;
         if (p._isBonus) {
           ts.bonusPoints += 5;
@@ -522,7 +498,6 @@ window.MiniGames.bowling = function(container, context, onComplete) {
       }
     }
 
-    // 2球目・交代時は必ず「準備OK」ボタン待機を挟む！
     startTurn(true);
   }
 
@@ -628,7 +603,7 @@ window.MiniGames.bowling = function(container, context, onComplete) {
     AssetManager.playSE('button');
     document.getElementById('bw-intro').classList.add('hidden');
     spawnPins();
-    startTurn(false); // 最初の1球目はスタート直後なのでそのまま開始
+    startTurn(false);
     rafId = requestAnimationFrame(loop);
   };
 
@@ -680,7 +655,7 @@ window.MiniGames.bowling = function(container, context, onComplete) {
     if (phase === 'aim' && activeBalls[0]) {
       const b = activeBalls[0];
       ctx.save();
-      ctx.strokeStyle = requireBank ? 'rgba(220, 38, 38, 0.35)' : 'rgba(16, 185, 129, 0.45)';
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
       ctx.setLineDash([6, 6]);
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -713,9 +688,9 @@ window.MiniGames.bowling = function(container, context, onComplete) {
       const rad = b._ballType ? b._ballType.radius : 16;
       const baseColor = b._ballType ? b._ballType.color : '#dc2626';
       ctx.save();
-      ctx.globalAlpha = banked ? 1.0 : 0.42;
-      ctx.fillStyle = banked ? (b._powerMult > 1 ? '#f97316' : baseColor) : '#64748b';
-      ctx.strokeStyle = b._powerMult > 1 ? '#fde047' : (banked ? '#fde047' : '#ffffff');
+      ctx.globalAlpha = 1.0;
+      ctx.fillStyle = b._powerMult > 1 ? '#f97316' : baseColor;
+      ctx.strokeStyle = '#fde047';
       ctx.lineWidth = b._powerMult > 1 ? 5 : 3;
       ctx.beginPath();
       ctx.arc(b.position.x, b.position.y, rad, 0, Math.PI * 2);

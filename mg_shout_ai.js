@@ -199,7 +199,7 @@ window.MiniGames.shout_ai = function(container, context, onComplete) {
     highlightTurn();
     timerEl.textContent = 'AI審査中…';
     aiMsg.textContent = '🤖 AIハヤトが全員の声を聴き取って重複＆お題チェック中…';
-    AssetManager.playSE('fanfare');
+    AssetManager.playSE('step');
 
     try {
       const res = await AIHelper.judgeShoutRelay(recordings, members.map(m => m.name), topic);
