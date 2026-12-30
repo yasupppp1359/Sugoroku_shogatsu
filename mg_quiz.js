@@ -133,14 +133,15 @@ window.MiniGames.quiz = function(container, context, onComplete) {
         <div style="font-size:clamp(26px,4.5vw,46px);font-weight:900;color:#0f172a;margin:6px 0 14px;">
           ${q.expr} = ?
         </div>
-        <div style="display:grid;grid-template-columns:repeat(${cols}, 1fr);gap:10px;">
-          ${q.choices.map(c => `
+               <div style="display:grid;grid-template-columns:repeat(${cols}, 1fr);gap:10px;">
+          ${q.choices.map((c, idx) => `
             <button class="quiz-ans-btn" data-val="${c}" style="
               background:#f1f5f9;border:3px solid #94a3b8;border-radius:14px;
               padding:12px 8px;font-size:clamp(18px,2.8vw,28px);font-weight:900;color:#0f172a;
-            ">${q.isFloat ? Number(c).toFixed(1) : c}</button>
+            "><span style="font-size:14px;color:#2563eb;">[${idx + 1}]</span> ${q.isFloat ? Number(c).toFixed(1) : c}</button>
           `).join('')}
         </div>
+
       </div>
     `;
 
@@ -182,8 +183,25 @@ window.MiniGames.quiz = function(container, context, onComplete) {
         <button id="quiz-done-btn" class="btn-primary btn-big">OK</button>
       </div>
     `;
-    document.getElementById('quiz-done-btn').onclick = () => {
+        document.getElementById('quiz-done-btn').onclick = () => {
+      window.removeEventListener('keydown', onQuizKeyDown);
       onComplete({ success, reward: success ? 10000 : -5000, score: success ? 100 : 0 });
     };
   }
+
+  const onQuizKeyDown = (e) => {
+    const startBtn = document.getElementById('quiz-start-btn');
+    const doneBtn = document.getElementById('quiz-done-btn');
+    if (e.code === 'Space' || e.code === 'Enter') {
+      if (startBtn) { e.preventDefault(); startBtn.click(); return; }
+      if (doneBtn) { e.preventDefault(); doneBtn.click(); return; }
+    }
+    const m = e.code.match(/^(?:Digit|Numpad)([1-5])$/);
+    if (m && !finished) {
+      const idx = parseInt(m[1], 10) - 1;
+      const btns = document.querySelectorAll('.quiz-ans-btn');
+      if (btns[idx]) { e.preventDefault(); btns[idx].click(); }
+    }
+  };
+  window.addEventListener('keydown', onQuizKeyDown);
 };
