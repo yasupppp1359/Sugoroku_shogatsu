@@ -84,12 +84,12 @@ const AIHelper = (() => {
         const host = ['generativelanguage', 'googleapis', 'com'].join('.');
         const url = 'https://' + host + '/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(apiKey);
 
-        const genConfig = {
+                const genConfig = {
           temperature: 0.55,
           maxOutputTokens: 320,
-          ...(expectJson ? { responseMimeType: 'application/json' } : {}),
-          thinkingConfig: { thinkingBudget: 0 }
+          ...(expectJson ? { responseMimeType: 'application/json' } : {})
         };
+
         const body = {
           contents: [{ parts }],
           generationConfig: genConfig
