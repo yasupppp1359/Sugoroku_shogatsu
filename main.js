@@ -868,11 +868,12 @@ const SugorokuApp = (() => {
     let chosen;
     if (isSpecial) {
       chosen = drawFromDeck('mg_solo_special', ['draw', 'shout_ai', 'hint_ai']);
-        } else {
+            } else {
       chosen = inZoneB
-        ? drawFromDeck('mg_solo_b', ['stack', 'baseball', 'jingisukan'])
-        : drawFromDeck('mg_solo_a', ['stack', 'baseball']);
+        ? drawFromDeck('mg_solo_b', ['stack', 'bowling', 'baseball', 'jingisukan'])
+        : drawFromDeck('mg_solo_a', ['stack', 'bowling', 'baseball']);
     }
+
 
 
     launchMinigame(chosen, { team: t, hardMode: inZoneB }, (res) => {
@@ -1045,9 +1046,10 @@ const SugorokuApp = (() => {
           function triggerSuddenBattleOnly() {
     AssetManager.playSE('alert'); AssetManager.triggerFX('confetti');
     const isSpecial = Math.random() < 0.42;
-            const battleKey = isSpecial
+                const battleKey = isSpecial
       ? drawFromDeck('sudden_ai_battles', ['battle_draw', 'battle_monomane', 'rep_draw', 'rep_monomane'])
-      : drawFromDeck('sudden_nonai_battles', ['battle_stack', 'battle_jingisukan', 'battle_timer', 'rep_timer']);
+      : drawFromDeck('sudden_nonai_battles', ['battle_bowling', 'battle_stack', 'battle_jingisukan', 'battle_timer', 'rep_timer']);
+
 
 
     if (battleKey === 'rep_timer') {
