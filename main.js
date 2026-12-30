@@ -868,12 +868,12 @@ const SugorokuApp = (() => {
     let chosen;
     if (isSpecial) {
       chosen = drawFromDeck('mg_solo_special', ['draw', 'shout_ai', 'hint_ai']);
-    } else {
-
+        } else {
       chosen = inZoneB
-        ? drawFromDeck('mg_solo_b', ['stack', 'bowling', 'rope', 'baseball', 'dog', 'jingisukan'])
-        : drawFromDeck('mg_solo_a', ['stack', 'bowling', 'rope', 'baseball']);
+        ? drawFromDeck('mg_solo_b', ['stack', 'baseball', 'jingisukan'])
+        : drawFromDeck('mg_solo_a', ['stack', 'baseball']);
     }
+
 
     launchMinigame(chosen, { team: t, hardMode: inZoneB }, (res) => {
       const reward = (res && res.reward) ? res.reward : 0;
@@ -1045,9 +1045,10 @@ const SugorokuApp = (() => {
           function triggerSuddenBattleOnly() {
     AssetManager.playSE('alert'); AssetManager.triggerFX('confetti');
     const isSpecial = Math.random() < 0.42;
-    const battleKey = isSpecial
+            const battleKey = isSpecial
       ? drawFromDeck('sudden_ai_battles', ['battle_draw', 'battle_monomane', 'rep_draw', 'rep_monomane'])
-      : drawFromDeck('sudden_nonai_battles', ['battle_bowling', 'battle_rope', 'battle_stack', 'battle_jingisukan', 'battle_timer', 'rep_timer']);
+      : drawFromDeck('sudden_nonai_battles', ['battle_stack', 'battle_jingisukan', 'battle_timer', 'rep_timer']);
+
 
     if (battleKey === 'rep_timer') {
       showEventPopup({ type: 'sudden', badge: '⚔️ 代表者1名・一騎打ち！', icon: '⏱️', title: '代表者対決【体内時計ストップタイマー】！', desc: '各チーム代表1名が出場！一番誤差が小さい代表が優勝！（1位+10万円 / 2位+5万円）', effectText: '1位+10万円 / 2位+5万円', onOk: () => openRepSelectModal('timer_battle', '代表者・体内時計対決', '⏱️') });
@@ -1543,6 +1544,25 @@ const SugorokuApp = (() => {
       list.appendChild(btn);
     });
   }
+
+    window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space') return;
+    if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+
+    const mgOv = document.getElementById('modal-minigame');
+    if (mgOv && !mgOv.classList.contains('hidden')) return;
+
+    const ids = ['btn-event-ok', 'ad-btn-spin', 'ad-btn-ok', 'btn-roll', 'btn-spin-s2', 'btn-order-roll', 'btn-order-start', 'btn-run-draw', 'btn-go-stage2'];
+    for (const id of ids) {
+      const btn = document.getElementById(id);
+      const modal = btn?.closest('.modal');
+      if (btn && !btn.classList.contains('hidden') && !btn.disabled && (!modal || !modal.classList.contains('hidden'))) {
+        e.preventDefault();
+        btn.click();
+        return;
+      }
+    }
+  });
 
   return { init };
 })();

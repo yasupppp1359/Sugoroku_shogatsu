@@ -714,7 +714,7 @@ window.MiniGames.stack = function(container, context, onComplete) {
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = item.color === '#fffbeb' ? '#0f172a' : '#ffffff';
+            ctx.fillStyle = item.color === '#fffbeb' ? '#0f172a' : '#ffffff';
       ctx.font = `bold ${Math.min(bw, bh) * 0.45}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -724,4 +724,17 @@ window.MiniGames.stack = function(container, context, onComplete) {
     }
     ctx.restore();
   }
+
+  const onStackKeyDown = (e) => {
+    if (phase === 'ended') { window.removeEventListener('keydown', onStackKeyDown); return; }
+    if (e.code === 'Space') {
+      e.preventDefault();
+      if (phase === 'handoff') handoffBtn.click();
+      else if (phase === 'aiming') dropCurrentBlock();
+    } else if (e.code === 'KeyR' || e.code === 'ArrowUp') {
+      e.preventDefault();
+      if (phase === 'aiming') { AssetManager.playSE('button'); ghostAngle += Math.PI / 4; }
+    }
+  };
+  window.addEventListener('keydown', onStackKeyDown);
 };
