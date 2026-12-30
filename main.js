@@ -551,11 +551,21 @@ const SugorokuApp = (() => {
         showEventPopup({ type: 'positive', badge: 'ゴール済み！', icon: '👑', title: `${t.name} は${t.goalRank}位でゴール済み！`, desc: `他のチームのゴールを待っています！（株とコインはまだ動きます）`, effectText: 'スキップ', onOk: () => finishTurn(true) });
         return;
       }
-      if (t.restTurns > 0) {
+            if (t.restTurns > 0) {
         state.isBusy = true; t.restTurns--; renderStatusSidebar();
-        showEventPopup({ type: 'negative', badge: '1回休み！', icon: '💤', title: `${t.name} はお休みタイム…`, desc: `このターンはお休みして体力を回復します！`, effectText: '1回休み', onOk: () => finishTurn(false, {}) });
+        const isCompRest = (state.companion.active && state.companion.teamIdx === state.turnIdx);
+        showEventPopup({
+          type: 'negative', badge: '1回休み！', icon: '💤',
+          title: `${t.name} はお休みタイム…`,
+          desc: isCompRest
+            ? `このターンはお休みします！（※同伴キャラのカウントは1進みます）`
+            : `このターンはお休みして体力を回復します！`,
+          effectText: '1回休み',
+          onOk: () => finishTurn(false, { restedTurn: true, wasCompOwner: isCompRest })
+        });
         return;
       }
+
       setupStage2Action(t);
     }
   }
@@ -612,12 +622,13 @@ const SugorokuApp = (() => {
     }, 65);
   }
 
-  function moveCurrentUnit(steps, triggerEffectOnStop) {
+    function moveCurrentUnit(steps, triggerEffectOnStop) {
     const isS1 = state.phase === 'stage1', units = isS1 ? state.players : state.teams, unit = units[state.turnIdx];
     const followOwnerIdx = (isS1 && state.pendingFollowFromIdx !== null && state.pendingFollowFromIdx !== state.turnIdx) ? state.pendingFollowFromIdx : null;
     if (followOwnerIdx !== null) state.pendingFollowFromIdx = null;
     const isCompOwnerOnStart = (!isS1 && state.companion.active && state.companion.teamIdx === state.turnIdx);
-    let rubbedToTeamIdx = null;
+    const hasActiveCompElsewhere = (!isS1 && state.companion.active && state.companion.teamIdx !== state.turnIdx && state.companion.teamIdx >= 0);
+    let compDestTeamIdx = null;
     let remaining = Math.abs(steps), dir = steps >= 0 ? 1 : -1;
 
     function stepOnce() {
@@ -630,8 +641,8 @@ const SugorokuApp = (() => {
             renderTokens(); renderStatusSidebar();
           }
         }
-        if (isCompOwnerOnStart && rubbedToTeamIdx !== null) state.companion.teamIdx = rubbedToTeamIdx;
-        const turnMeta = { rolledDice: true, wasCompOwner: isCompOwnerOnStart, rubbedToTeamIdx };
+        if (compDestTeamIdx !== null) state.companion.teamIdx = compDestTeamIdx;
+        const turnMeta = { rolledDice: true, wasCompOwner: isCompOwnerOnStart, compDestTeamIdx };
         if (triggerEffectOnStop) handleLandedTile(unit.pos, turnMeta);
         else finishTurn(false, turnMeta);
         return;
@@ -645,7 +656,10 @@ const SugorokuApp = (() => {
         unit.pos = Math.max(50, unit.pos + dir); remaining--;
         if (isCompOwnerOnStart) {
           const met = state.teams.find((o, idx) => idx !== state.turnIdx && !o.goalRank && o.pos === unit.pos);
-          if (met) rubbedToTeamIdx = met.id;
+          if (met) compDestTeamIdx = met.id;
+        } else if (hasActiveCompElsewhere) {
+          const owner = state.teams[state.companion.teamIdx];
+          if (owner && !owner.goalRank && owner.pos === unit.pos) compDestTeamIdx = state.turnIdx;
         }
       }
       AssetManager.playSE('step'); renderTokens(); renderStatusSidebar(); updateCamera();
@@ -874,7 +888,7 @@ const SugorokuApp = (() => {
     });
   }
 
-  function finishTurn(skipSudden = false, turnMeta = {}) {
+    function finishTurn(skipSudden = false, turnMeta = {}) {
     if (state.phase === 'stage1') {
       if (state.players.every(p => p.goal)) { goToTeamDrawScreen(); return; }
       state.turnIdx = (state.turnIdx + 1) % state.players.length; prepareTurn(); return;
@@ -883,14 +897,15 @@ const SugorokuApp = (() => {
     if (state.phase === 'stage2') {
       if (state.teams.every(t => t.goalRank > 0)) { finishGameAndShowResult(); return; }
 
-      if (state.companion.active && turnMeta.rolledDice && turnMeta.wasCompOwner) {
-        if (turnMeta.rubbedToTeamIdx !== null && turnMeta.rubbedToTeamIdx !== undefined) {
-          const destTeam = state.teams[turnMeta.rubbedToTeamIdx];
+      if (state.companion.active && (turnMeta.rolledDice || turnMeta.restedTurn)) {
+        if (turnMeta.compDestTeamIdx !== null && turnMeta.compDestTeamIdx !== undefined) {
+          const destTeam = state.teams[turnMeta.compDestTeamIdx];
           const isAng = state.companion.type === 'angel';
+          const actionLabel = turnMeta.wasCompOwner ? '擦り付け・移動！' : 'すれ違い奪取！';
           renderStatusSidebar(); AssetManager.playSE('happening');
           showEventPopup({
             type: 'happening',
-            badge: isAng ? '👼 エンジェル移動！' : '😈 デビル擦り付け！',
+            badge: isAng ? `👼 エンジェル${actionLabel}` : `😈 デビル${actionLabel}`,
             icon: AssetManager.getCharHTML(isAng ? 'angel' : 'devil', isAng ? '👼' : '😈', 68),
             title: `${destTeam.name} に${isAng ? 'エンジェル' : 'デビル'}が移った！`,
             desc: `すれ違いにより、残りカウント「${state.companion.count}」のまま ${destTeam.name} へ移動しました！`,
@@ -898,7 +913,7 @@ const SugorokuApp = (() => {
             onOk: () => proceedToSuddenCheck(skipSudden)
           });
           return;
-        } else {
+        } else if (turnMeta.wasCompOwner) {
           state.companion.count = Math.max(0, state.companion.count - 1);
           renderStatusSidebar();
           if (state.companion.count === 0) {
@@ -957,15 +972,17 @@ const SugorokuApp = (() => {
         box.textContent = `${Math.random() < 0.5 ? '👼エンジェル' : '😈デビル'} → ${state.teams[Math.floor(Math.random() * 3)].name}`;
         if (++ticks >= 14) {
           clearInterval(timer);
-          const chosenTeamIdx = Math.floor(Math.random() * state.teams.length);
+                    const chosenTeamIdx = Math.floor(Math.random() * state.teams.length);
           const chosenType = Math.random() < 0.5 ? 'angel' : 'devil';
-          state.companion = { active: true, type: chosenType, teamIdx: chosenTeamIdx, count: 5 };
+          const initCount = 3 + Math.floor(Math.random() * 2);
+          state.companion = { active: true, type: chosenType, teamIdx: chosenTeamIdx, count: initCount };
           const isAng = chosenType === 'angel';
           card.className = `event-card ${isAng ? 'fx-angel' : 'fx-devil'}`;
           icon.innerHTML = AssetManager.getCharHTML(chosenType, isAng ? '👼' : '😈', 76);
           title.textContent = `${state.teams[chosenTeamIdx].name} に決定！！`;
           desc.textContent = isAng ? `カウント0で持ち現金の5〜20%が最大3倍になる大天使！` : `カウント0で強制ギャンブルの小悪魔！すれ違って擦り付けろ！`;
-          box.textContent = `${isAng ? '👼 エンジェル' : '😈 デビル'} × ${state.teams[chosenTeamIdx].name}（5回）`;
+          box.textContent = `${isAng ? '👼 エンジェル' : '😈 デビル'} × ${state.teams[chosenTeamIdx].name}（${initCount}回）`;
+
           AssetManager.playSE(isAng ? 'fanfare' : 'alert'); renderStatusSidebar();
           okBtn.textContent = 'OK！ゲームへ'; okBtn.classList.remove('hidden');
           okBtn.onclick = () => { AssetManager.playSE('button'); modal.classList.add('hidden'); if (onDone) onDone(); };
@@ -1093,16 +1110,18 @@ const SugorokuApp = (() => {
         icon = '🔄';
         break;
       }
-      case 'angel_rescue': {
+            case 'angel_rescue': {
         const active = state.teams.filter(t => !t.goalRank);
         const lastPosTeam = [...active].sort((a, b) => a.pos - b.pos)[0] || state.teams[0];
-        state.companion = { active: true, type: 'angel', teamIdx: lastPosTeam.id, count: 5 };
+        const initCount = 3 + Math.floor(Math.random() * 2);
+        state.companion = { active: true, type: 'angel', teamIdx: lastPosTeam.id, count: initCount };
         title = '【逆転救済】最下位にエンジェル降臨！！';
-        desc = `現在位置（${lastPosTeam.pos}マス）が最下位の ${lastPosTeam.name} に大天使が5ターン同伴します！`;
+        desc = `現在位置（${lastPosTeam.pos}マス）が最下位の ${lastPosTeam.name} に大天使が${initCount}ターン同伴します！`;
         eff = `${lastPosTeam.name} に👼降臨！`;
         icon = '👼';
         break;
       }
+
       case 'robin_hood': {
         const openTeams = state.teams.filter(t => !t.hideMoney);
         if (openTeams.length >= 2) {
