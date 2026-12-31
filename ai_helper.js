@@ -4,10 +4,11 @@
  */
 const AIHelper = (() => {
   const STORAGE_KEYS = ['sugoroku_gemini_api_key', 'sugoroku_solo_gemini_api_key'];
-  // 基本は超高速な lite を優先、予備に標準 flash
-  const FAST_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+    // 基本は超高速な lite を優先、予備に標準 flash
+  const FAST_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];
   // 複数比較・毒舌講評重視のバトル用
-  const BATTLE_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  const BATTLE_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
+
 
   const HAYATO_PERSONA = `あなたは正月特番の毒舌MC「AIハヤト」。性格は【基本は辛口＆キレのあるブラックジョーク（愛嬌があり会場が笑う毒舌）、本当に上手い・面白い時だけ10回に1回くらい照れながらデレる】。毎回違う言い回しでテンポ良く返すこと。`;
 
