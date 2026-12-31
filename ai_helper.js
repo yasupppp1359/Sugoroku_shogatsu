@@ -1,11 +1,13 @@
 /**
- * ai_helper.js (3段構え安定化・爆速即答・ツンデレハヤト・完全版)
- * チーム戦・個人戦 共通（お絵描き / しりとり / モノマネ / シャウト 対応）
+ * ai_helper.js (爆速即答・ツンデレハヤト・チーム戦最適化版)
+ * 対応：お絵描き(単独/対抗) / AI連想シャウト / モノマネバトル / 3ヒントAI
  */
 const AIHelper = (() => {
   const STORAGE_KEYS = ['sugoroku_gemini_api_key', 'sugoroku_solo_gemini_api_key'];
-    const AI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
-
+  // 基本は超高速な lite を優先、予備に標準 flash
+  const FAST_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+  // 複数比較・毒舌講評重視のバトル用
+  const BATTLE_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
 
   const HAYATO_PERSONA = `あなたは正月特番の毒舌MC「AIハヤト」。性格は【基本は辛口＆キレのあるブラックジョーク（愛嬌があり会場が笑う毒舌）、本当に上手い・面白い時だけ10回に1回くらい照れながらデレる】。毎回違う言い回しでテンポ良く返すこと。`;
 
@@ -46,7 +48,8 @@ const AIHelper = (() => {
       : '🤖';
     return `<span style="display:inline-flex;align-items:center;gap:6px;vertical-align:middle;">${icon}<b style="color:#f59e0b;">AIハヤト</b></span>`;
   }
-  async function fetchWithTimeout(url, options, timeoutMs = 18000) {
+
+  async function fetchWithTimeout(url, options, timeoutMs = 10000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -60,7 +63,7 @@ const AIHelper = (() => {
   }
 
   function updateLiveStatus(msg) {
-    ['sr-ai-msg', 'sh-ai-msg', 'mn-ai-msg', 'draw-ai-result-box', 'dbt-bottom-msg', 'ai-key-status'].forEach(id => {
+    ['sh-ai-msg', 'mn-ai-msg', 'draw-ai-result-box', 'dbt-bottom-msg', 'ai-key-status'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.textContent = msg;
     });
@@ -70,8 +73,8 @@ const AIHelper = (() => {
     const apiKey = getApiKey();
     if (!apiKey) throw new Error('APIキーが設定されていません');
 
-    const modelList = options.models || AI_MODELS;
-    const timeoutMs = options.timeoutMs || 18000;
+    const modelList = options.models || FAST_MODELS;
+    const timeoutMs = options.timeoutMs || 10000;
     const onProgress = options.onProgress || updateLiveStatus;
 
     let lastErr = null;
@@ -84,9 +87,10 @@ const AIHelper = (() => {
         const host = ['generativelanguage', 'googleapis', 'com'].join('.');
         const url = 'https://' + host + '/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(apiKey);
 
-                const genConfig = {
+        const genConfig = {
           temperature: 0.55,
           maxOutputTokens: 320,
+          thinkingConfig: { thinkingBudget: 0 },
           ...(expectJson ? { responseMimeType: 'application/json' } : {})
         };
 
@@ -143,6 +147,7 @@ const AIHelper = (() => {
       cachedMicStream = null;
     }
   }
+
   async function startMicRecording(options = {}) {
     const stream = await prepareMic();
     const candidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
@@ -214,7 +219,7 @@ JSONのみ：{"candidates":["1位","2位","3位"],"comment":"一言"}`;
     const guessRes = await callGemini([
       { text: guessPrompt },
       { inlineData: { mimeType: 'image/jpeg', data: b64 } }
-    ], true, { timeoutMs: 18000 });
+    ], true, { models: FAST_MODELS, timeoutMs: 10000 });
     const cands = Array.isArray(guessRes.candidates) ? guessRes.candidates.slice(0, 3) : ['謎の物体', '落書き', '未確認生物'];
 
     const cleanTopic = topicWord.replace(/（.*?）|\(.*?\)/g, '').trim();
@@ -224,7 +229,7 @@ JSONのみ：{"candidates":["1位","2位","3位"],"comment":"一言"}`;
     }
 
     const matchPrompt = `正解「${topicWord}」と、AI予想1位「${cands[0] || ''}」2位「${cands[1] || ''}」3位「${cands[2] || ''}」を比較し、同じ意味・表記ゆれ・修飾語違い（「潰れた鏡餅」等）があればその順位（1〜3）、なければ0を数字1文字だけで返せ。`;
-    const matchTxt = await callGemini([{ text: matchPrompt }], false, { timeoutMs: 12000 });
+    const matchTxt = await callGemini([{ text: matchPrompt }], false, { models: FAST_MODELS, timeoutMs: 7000 });
     const m = (matchTxt || '').match(/[1-3]/);
     const rank = m ? parseInt(m[0], 10) : 0;
 
@@ -243,30 +248,17 @@ JSONのみ：{"candidates":["1位","2位","3位"],"comment":"一言"}`;
 JSONのみ：{"order":[1位番号,2位番号,3位番号],"comment":"辛口講評"}`
     }];
     canvases.forEach(c => parts.push({ inlineData: { mimeType: 'image/jpeg', data: shrinkCanvasBase64(c, 340) } }));
-    const res = await callGemini(parts, true, { timeoutMs: 18000 });
-    let order = Array.isArray(res.order) ? res.order.map(Number) :[0, 1, 2]
+    const res = await callGemini(parts, true, { models: BATTLE_MODELS, timeoutMs: 12000 });
+    let order = Array.isArray(res.order) ? res.order.map(Number) :new Array(
 
-;
-    if (order.length !== 3 || new Set(order).size !== 3) order =[0, 1, 2]
+0, 1, 2);
+    if (order.length !== 3 || new Set(order).size !== 3) order =new Array(
 
-;
+0, 1, 2);
 
     return { order, comment: res.comment || '消去法で1位を決める俺の身にもなれよ。' };
   }
 
-  async function judgeMultiDrawings(canvases, playerNames, topicWord) {
-    const n = canvases.length;
-    const parts = [{
-      text: `${HAYATO_PERSONA}
-お題「${topicWord}」で${n}人の絵を比較し、上手い順（0始まり番号・長さ${n}）と辛口ブラックジョーク講評（35文字以内）を返せ。
-JSONのみ：{"order":[1位番号,2位番号,...],"comment":"講評"}`
-    }];
-    canvases.forEach(c => parts.push({ inlineData: { mimeType: 'image/jpeg', data: shrinkCanvasBase64(c, 320) } }));
-    const res = await callGemini(parts, true, { timeoutMs: 18000 });
-    let order = Array.isArray(res.order) ? res.order.map(Number) : playerNames.map((_, i) => i);
-    if (order.length !== n || new Set(order).size !== n) order = playerNames.map((_, i) => i);
-    return { order, comment: res.comment || 'べ、別に1位が上手いなんて認めてないからな！' };
-  }
   async function judgeShoutRelay(audioObjs, memberNames, topic) {
     const parts = [{
       text: `${HAYATO_PERSONA}
@@ -275,48 +267,12 @@ JSONのみ：{"order":[1位番号,2位番号,...],"comment":"講評"}`
 JSONのみ：{"words":["1人目","2人目",...],"pass":true,"comment":"辛口一言"}`
     }];
     audioObjs.forEach(a => parts.push({ inlineData: { mimeType: a.mimeType, data: a.base64 } }));
-    const res = await callGemini(parts, true, { timeoutMs: 18000 });
+    const res = await callGemini(parts, true, { models: FAST_MODELS, timeoutMs: 10000 });
     return {
       words: Array.isArray(res.words) ? res.words : memberNames.map(() => '？'),
       pass: !!res.pass,
       comment: res.comment || 'お年玉の気迫だけは一人前だな、おい。'
     };
-  }
-
-  async function judgeShiritoriTurn(audioObj, requiredHeadChar, usedWords) {
-    const prompt = `しりとり対決中のツンデレ「AIハヤト」として即答。
-・頭文字：「${requiredHeadChar}」（濁点・半濁点・小文字は柔軟OK）
-・既出NG：[${usedWords.join('、')}]
-音声から「${requiredHeadChar}」から始まる実在する日本語の名詞を好意的に聞き取る。無音・別頭文字・既出重複・「ん」終わりだけ ok:false。
-合格なら aiWord（ひらがな名詞・『ん』終わりNG・既出以外）と nextChar（ひらがな1文字）、ツンデレ一言（15文字以内）を返す。
-JSONのみ：{"heard":"単語","ok":true,"reason":"一言","aiWord":"ひらがな単語","nextChar":"1文字"}`;
-
-    const res = await callGemini([
-      { text: prompt },
-      { inlineData: { mimeType: audioObj.mimeType, data: audioObj.base64 } }
-    ], true, { timeoutMs: 15000 });
-
-    let aiWord = (res.aiWord || 'みかんあめ').trim();
-    let nextChar = (res.nextChar || 'め').trim();
-    if (aiWord.endsWith('ん') || aiWord.endsWith('ン') || nextChar === 'ん' || nextChar === 'ン') {
-      aiWord = 'りんごあめ';
-      nextChar = 'め';
-    }
-    return { heard: res.heard || '（聞き取れず）', ok: !!res.ok, reason: res.reason || 'やるじゃん！', aiWord, nextChar };
-  }
-
-  async function judgeMonomaneSolo(audioObj, topic) {
-    const prompt = `${HAYATO_PERSONA}
-プレイヤーが「${topic}」の声マネを演じた。なりきり度・勢いで0〜100点（普通60〜70点、全力80点以上）を採点し、辛口ブラックジョーク寸評（30文字以内）を返せ。
-JSONのみ：{"score":75,"comment":"辛口寸評"}`;
-
-    const res = await callGemini([
-      { text: prompt },
-      { inlineData: { mimeType: audioObj.mimeType, data: audioObj.base64 } }
-    ], true, { timeoutMs: 18000 });
-
-    const sc = typeof res.score === 'number' ? Math.max(0, Math.min(100, Math.round(res.score))) : 60;
-    return { score: sc, comment: res.comment || '正月から親戚の前でよくその度胸あるな…。' };
   }
 
   async function judgeMonomaneBattle(items) {
@@ -330,14 +286,14 @@ JSONのみ：{"score":75,"comment":"辛口寸評"}`;
 JSONのみ：{"order":[1位番号,2位番号,3位番号],"teamComments":["0番へ","1番へ","2番へ"],"overall":"総評"}`
     }];
     items.forEach(it => parts.push({ inlineData: { mimeType: it.audioObj.mimeType, data: it.audioObj.base64 } }));
-    const res = await callGemini(parts, true, { timeoutMs: 18000 });
+    const res = await callGemini(parts, true, { models: BATTLE_MODELS, timeoutMs: 12000 });
 
-    let order = Array.isArray(res.order) ? res.order.map(Number) :[0, 1, 2]
+    let order = Array.isArray(res.order) ? res.order.map(Number) :new Array(
 
-;
-    if (order.length !== 3 || new Set(order).size !== 3) order =[0, 1, 2]
+0, 1, 2);
+    if (order.length !== 3 || new Set(order).size !== 3) order =new Array(
 
-;
+0, 1, 2);
     return {
       order,
       teamComments: Array.isArray(res.teamComments) ? res.teamComments : ['ふん、まあまあだな！', '勢いだけは認める！', '笑わせんじゃねーよｗ'],
@@ -351,8 +307,8 @@ JSONのみ：{"order":[1位番号,2位番号,3位番号],"teamComments":["0番�
       [{ text: '「接続OK」とだけ短く返答してください。' }],
       false,
       {
-        models: AI_MODELS,
-        timeoutMs: 12000,
+        models: FAST_MODELS,
+        timeoutMs: 8000,
         onSuccessModel: (m) => { usedM = m; }
       }
     );
@@ -369,8 +325,8 @@ JSONのみ：{"order":[1位番号,2位番号,3位番号],"teamComments":["0番�
   return {
     getApiKey, setApiKey, hasApiKey, getHayatoBadge,
     prepareMic, releaseMic, startMicRecording,
-    judgeSoloDrawing, judgeTeamDrawings, judgeMultiDrawings,
-    judgeShoutRelay, judgeShiritoriTurn, judgeMonomaneSolo, judgeMonomaneBattle,
+    judgeSoloDrawing, judgeTeamDrawings,
+    judgeShoutRelay, judgeMonomaneBattle,
     testConnection, callGemini
   };
 })();
