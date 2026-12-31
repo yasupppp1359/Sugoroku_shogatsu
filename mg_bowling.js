@@ -164,16 +164,30 @@ window.MiniGames.bowling = function(container, context, onComplete) {
     World.add(engine.world, activeBall);
   }
 
-  Events.on(engine, 'collisionStart', (evt) => {
+      Events.on(engine, 'collisionStart', (evt) => {
     if (phase !== 'rolling') return;
     evt.pairs.forEach(pair => {
       const { bodyA, bodyB } = pair;
       if (bodyA._isBumper || bodyB._isBumper) {
-        if (bodyA === leftBumper || bodyB === leftBumper) leftGlow = 18;
-        if (bodyA === rightBumper || bodyB === rightBumper) rightGlow = 18;
+        const hitLeft = (bodyA === leftBumper || bodyB === leftBumper);
+        const hitRight = (bodyA === rightBumper || bodyB === rightBumper);
+        if (hitLeft) leftGlow = 18;
+        if (hitRight) rightGlow = 18;
         AssetManager.playSE('step');
+
         if (activeBall && shotEffect !== 'miracle') {
-          Body.setVelocity(activeBall, { x: activeBall.velocity.x * 1.15, y: activeBall.velocity.y * 1.12 });
+          // Matter.jsの標準反射が終わった直後(16ms後)に角度を補正する
+          setTimeout(() => {
+            if (!activeBall || phase !== 'rolling') return;
+            const speed = Math.max(13, Math.hypot(activeBall.velocity.x, activeBall.velocity.y));
+            // 跳ね返り角度を「15度〜25度」のほどよい斜めに調整（ガーターにならずピンに届く角度）
+            const bounceRad = ((16 + Math.random() * 10) * Math.PI) / 180;
+            const dir = hitLeft ? 1 : -1;
+            Body.setVelocity(activeBall, {
+              x: Math.sin(bounceRad) * speed * dir,
+              y: -Math.cos(bounceRad) * speed
+            });
+          }, 16);
         }
       }
       if (bodyA.collisionFilter.category === CAT_PIN || bodyB.collisionFilter.category === CAT_PIN) {
@@ -238,19 +252,21 @@ window.MiniGames.bowling = function(container, context, onComplete) {
     const r = Math.random();
     curveSign = Math.random() < 0.5 ? -1 : 1;
     let deg = 0;
-    if (r < 0.50) {
+            if (r < 0.50) {
       shotEffect = 'straight';
       deg = 0;
     } else if (r < 0.70) {
       shotEffect = 'curve30';
-      deg = 30 * curveSign;
+      deg = 28 * curveSign;
     } else if (r < 0.90) {
       shotEffect = 'curve45';
-      deg = 45 * curveSign;
+      deg = 36 * curveSign;
     } else {
       shotEffect = 'miracle';
       deg = 0;
     }
+
+
 
     if (shotEffect === 'miracle') {
       AssetManager.playSE('fanfare');
@@ -457,13 +473,29 @@ window.MiniGames.bowling = function(container, context, onComplete) {
       const rem = Math.max(0, 5 - (now - stepStartMs) / 1000);
       timerEl.textContent = `強弱決め：残り ${rem.toFixed(1)}秒`;
       if (rem <= 0) fireBall();
-    } else if (phase === 'rolling' && activeBall) {
+        } else if (phase === 'rolling' && activeBall) {
       timerEl.textContent = '投球中！';
+      // 左右のバンパーに当たったら確実にX速度を反転させて跳ね返す（ピンボール反射）
+      const minX = BUMPER_W + BALL_R;
+      const maxX = LW - BUMPER_W - BALL_R;
+      if (activeBall.position.x <= minX && activeBall.velocity.x < 0) {
+        Body.setPosition(activeBall, { x: minX, y: activeBall.position.y });
+        Body.setVelocity(activeBall, { x: -activeBall.velocity.x, y: activeBall.velocity.y });
+        leftGlow = 18;
+        AssetManager.playSE('step');
+      } else if (activeBall.position.x >= maxX && activeBall.velocity.x > 0) {
+        Body.setPosition(activeBall, { x: maxX, y: activeBall.position.y });
+        Body.setVelocity(activeBall, { x: -activeBall.velocity.x, y: activeBall.velocity.y });
+        rightGlow = 18;
+        AssetManager.playSE('step');
+      }
+
       const elapsed = now - rollStartMs;
       const spd = Math.hypot(activeBall.velocity.x, activeBall.velocity.y);
       const out = activeBall.position.y < -25 || activeBall.position.y > LH + 25;
       if (out || (elapsed > 750 && spd < 0.7) || elapsed > 4000) evaluateThrow();
     }
+
 
     ctx.clearRect(0, 0, LW, LH);
     ctx.fillStyle = '#fde68a';
