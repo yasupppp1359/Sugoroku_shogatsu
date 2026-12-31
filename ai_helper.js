@@ -74,8 +74,8 @@ const AIHelper = (() => {
     const apiKey = getApiKey();
     if (!apiKey) throw new Error('APIキーが設定されていません');
 
-    const modelList = options.models || FAST_MODELS;
-    const timeoutMs = options.timeoutMs || 10000;
+        const modelList = options.models || FAST_MODELS;
+    const timeoutMs = options.timeoutMs || 18000;
     const onProgress = options.onProgress || updateLiveStatus;
 
     let lastErr = null;
@@ -91,9 +91,9 @@ const AIHelper = (() => {
         const genConfig = {
           temperature: 0.55,
           maxOutputTokens: 320,
-          thinkingConfig: { thinkingBudget: 0 },
           ...(expectJson ? { responseMimeType: 'application/json' } : {})
         };
+
 
         const body = {
           contents: [{ parts }],
@@ -302,17 +302,18 @@ JSONのみ：{"order":[1位番号,2位番号,3位番号],"teamComments":["0番�
     };
   }
 
-  async function testConnection() {
+    async function testConnection() {
     let usedM = '';
     const res = await callGemini(
       [{ text: '「接続OK」とだけ短く返答してください。' }],
       false,
       {
         models: FAST_MODELS,
-        timeoutMs: 8000,
+        timeoutMs: 18000,
         onSuccessModel: (m) => { usedM = m; }
       }
     );
+
     const stEl = document.getElementById('ai-key-status');
     if (stEl) {
       setTimeout(() => {
